@@ -8,6 +8,6 @@ android/app/src/main/assets/public/
 android/.idea/
 *.apk
 
-# 由 scripts/gen-assets.mjs 从 assets-b64/ 还原生成的二进制文件
-android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+# 由 scripts/gen-assets.mjs 还原生成的二进制文件
+android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
 android/gradle/wrapper/gradle-wrapper.jar
