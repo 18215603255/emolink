@@ -23,6 +23,70 @@ export const ShareReceiver = registerPlugin<ShareReceiverPlugin>('ShareReceiver'
 
 export const isAndroid = Capacitor.getPlatform() === 'android'
 
+// ---------- 屏幕抓取（抖音等不允许分享表情的 App，用悬浮球截图 / 录屏来"保存"） ----------
+
+export interface CaptureResult {
+  id: string
+  /** still = 单张截图，video = 录制的帧序列（可导出 GIF） */
+  kind: 'still' | 'video'
+  frames: number
+}
+
+export interface NativeStickerFile {
+  file: string
+  hash: string
+  size: number
+  width: number
+  height: number
+}
+
+interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+interface ScreenCapturePlugin {
+  hasOverlayPermission(): Promise<{ granted: boolean }>
+  requestOverlayPermission(): Promise<void>
+  isCapturing(): Promise<{ capturing: boolean }>
+  startCapture(): Promise<{ capturing: boolean }>
+  stopCapture(): Promise<void>
+  getPendingCapture(): Promise<CaptureResult | null>
+  captureInfo(o: { id: string; kind: 'still' | 'video' }): Promise<{ width: number; height: number; frames: number }>
+  saveCrop(o: { id: string; rect: Rect }): Promise<NativeStickerFile>
+  encodeGif(o: { id: string; rect: Rect; fps: number }): Promise<NativeStickerFile>
+  discardCapture(o: { id: string; kind: 'still' | 'video' }): Promise<void>
+  addListener(event: 'captured', cb: (r: CaptureResult) => void): Promise<{ remove: () => Promise<void> }>
+}
+
+export const ScreenCapture = registerPlugin<ScreenCapturePlugin>('ScreenCapture', {
+  web: () => ({
+    hasOverlayPermission: async () => ({ granted: false }),
+    requestOverlayPermission: async () => {},
+    isCapturing: async () => ({ capturing: false }),
+    startCapture: async () => ({ capturing: false }),
+    stopCapture: async () => {},
+    getPendingCapture: async () => null,
+    captureInfo: async () => ({ width: 0, height: 0, frames: 0 }),
+    saveCrop: async () => {
+      throw new Error('仅安卓支持')
+    },
+    encodeGif: async () => {
+      throw new Error('仅安卓支持')
+    },
+    discardCapture: async () => {},
+    addListener: async () => ({ remove: () => {} }),
+  }),
+})
+
+/** 截图 / 录制帧在 WebView 中的访问地址（位于 App 私有目录 captures/） */
+export function captureSrc(id: string, kind: 'still' | 'video', frame = 0) {
+  const p = kind === 'video' ? `captures/${id}/f_${String(frame).padStart(3, '0')}.jpg` : `captures/${id}.png`
+  return Capacitor.convertFileSrc(p)
+}
+
 /** 调起系统分享面板，把表情发到微信 / QQ / 抖音等任意 App */
 export async function shareSticker(...items: Sticker[]) {
   if (!items.length) return
