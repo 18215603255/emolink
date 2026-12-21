@@ -136,20 +136,20 @@ export async function addStickerFromBytes(bytes: ArrayBuffer, tags: string[] = [
   return { sticker, duplicate: false }
 }
 
-/** 原生层已经把分享进来的文件写到 stickers/ 目录，这里只登记 */
-export async function registerNativeFile(file: string, hash: string, size: number): Promise<AddResult> {
+/** 原生层已经把文件写到 stickers/ 目录，这里只登记（可附带尺寸） */
+export async function registerNativeFile(file: string, hash: string, size: number, dims?: { width: number; height: number }): Promise<AddResult> {
   const list = await loadIndex()
   const dup = list.find((s) => s.hash === hash)
   if (dup) return { sticker: dup, duplicate: true }
   const ext = file.split('.').pop() ?? ''
   const type: StickerType = ext === 'gif' ? 'gif' : ext === 'mp4' || ext === 'webm' ? 'video' : 'image'
-  const dims = type === 'video' ? { width: 0, height: 0 } : await probeDimensions(file)
+  const d = type === 'video' ? { width: 0, height: 0 } : dims && dims.width ? dims : await probeDimensions(file)
   const sticker: Sticker = {
     id: hash.slice(0, 12) + '_' + Date.now().toString(36),
     file,
     type,
-    width: dims.width,
-    height: dims.height,
+    width: d.width,
+    height: d.height,
     size,
     hash,
     created_at: Date.now(),
