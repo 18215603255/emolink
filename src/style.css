@@ -71,6 +71,7 @@ input:focus { border-color: var(--accent); }
   padding-top: calc(12px + env(safe-area-inset-top));
 }
 .header h1 { font-size: 20px; margin-right: auto; }
+.header .icon.on { background: var(--accent); color: #fff; }
 .header .icon {
   width: 40px; height: 40px;
   display: grid; place-items: center;

@@ -2,7 +2,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { listStickers, removeStickers, stickerUrl, registerNativeFile, addStickerFromBytes } from '../db/storage'
-import { pickImages, ShareReceiver, isAndroid, shareSticker } from '../native'
+import { pickImages, ShareReceiver, ScreenCapture, isAndroid, shareSticker } from '../native'
+import { App as CapApp } from '@capacitor/app'
 import type { Sticker } from '../types'
 
 const emit = defineEmits<{ (e: 'toast', msg: string): void }>()
@@ -10,6 +11,7 @@ const router = useRouter()
 
 const stickers = ref<Sticker[]>([])
 const loading = ref(true)
+const capturing = ref(false)
 const query = ref('')
 const activeTag = ref<string>('') // '' 全部, '__fav' 收藏
 const selecting = ref(false)
@@ -49,6 +51,32 @@ async function handleShared(files: { file: string; hash: string; size: number }[
 }
 
 let removeListener: (() => void) | undefined
+let removeResume: (() => void) | undefined
+
+/** 开启 / 停止悬浮球抓屏 */
+async function toggleCapture() {
+  if (!isAndroid) return
+  try {
+    if (capturing.value) {
+      await ScreenCapture.stopCapture()
+      capturing.value = false
+      emit('toast', '已停止抓屏')
+      return
+    }
+    const perm = await ScreenCapture.hasOverlayPermission()
+    if (!perm.granted) {
+      await ScreenCapture.requestOverlayPermission()
+      emit('toast', '请允许 Emolink「显示在其他应用上层」，回来后再点一次 📷')
+      return
+    }
+    await ScreenCapture.startCapture()
+    capturing.value = true
+    emit('toast', '抓屏已开启：按 Home 回到其他 App，点悬浮球 📷 截图 / 🎞 录 5 秒')
+  } catch (e) {
+    const msg = (e as Error).message
+    if (msg !== 'cancel') emit('toast', '开启失败：' + msg)
+  }
+}
 
 onMounted(async () => {
   await refresh()
@@ -57,9 +85,19 @@ onMounted(async () => {
     removeListener = () => { void sub.remove() }
     const pending = await ShareReceiver.getPending()
     await handleShared(pending.files)
+    const st = await ScreenCapture.isCapturing()
+    capturing.value = st.capturing
+    const resume = await CapApp.addListener('resume', async () => {
+      const s = await ScreenCapture.isCapturing()
+      capturing.value = s.capturing
+    })
+    removeResume = () => void resume.remove()
   }
 })
-onUnmounted(() => removeListener?.())
+onUnmounted(() => {
+  removeListener?.()
+  removeResume?.()
+})
 
 // 文件选择器无法在安卓 WebView 中可靠地触发 onchange 两次，因此每次重建
 async function importFromGallery() {
@@ -135,6 +173,7 @@ function exitSelect() {
 <template>
   <div class="header">
     <h1>Emolink</h1>
+    <button v-if="isAndroid" class="icon" :class="{ on: capturing }" :title="capturing ? '停止抓屏' : '开启抓屏悬浮球'" @click="toggleCapture">{{ capturing ? '⏹' : '📷' }}</button>
     <button class="icon" title="从相册导入" @click="importFromGallery">＋</button>
     <router-link to="/settings" class="icon" style="text-decoration: none">⚙</router-link>
   </div>
@@ -152,7 +191,7 @@ function exitSelect() {
   <main>
     <div v-if="!loading && !filtered.length" class="empty">
       还没有表情<br />
-      <template v-if="isAndroid">在 QQ / 抖音里点「分享」→ 选择 Emolink<br />微信图片先保存到相册，再点右上角「＋」导入</template>
+      <template v-if="isAndroid">点右上角 📷 开启悬浮球 → 在抖音 / 微信里看到表情时点悬浮球 📷 截图（动态表情点 🎞 录 5 秒）→ 回到 Emolink 框选 → 保存<br />QQ / 微博等支持分享的 App 也可直接「分享」→ Emolink</template>
       <template v-else>点右上角「＋」导入图片试试</template>
     </div>
 
