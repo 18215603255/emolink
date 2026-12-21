@@ -1,0 +1,13 @@
+node_modules/
+dist/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+android/.idea/
+*.apk
+
+# 由 scripts/gen-assets.mjs 从 assets-b64/ 还原生成的二进制文件
+android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+android/gradle/wrapper/gradle-wrapper.jar
