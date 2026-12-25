@@ -41,19 +41,13 @@ jobs:
 
       - name: Generate default launcher icons
         run: |
-          # 创建所有必需的 mipmap 目录
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi anydpi-v26; do
-            mkdir -p android/app/src/main/res/mipmap-$d
-          done
-          # 使用 ImageMagick 生成一个简单的纯色 PNG 作为占位图标
-          convert -size 48x48 xc:#4A90D9 android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-          convert -size 72x72 xc:#4A90D9 android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-          convert -size 96x96 xc:#4A90D9 android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          convert -size 144x144 xc:#4A90D9 android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          convert -size 192x192 xc:#4A90D9 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          # 同时生成 ic_launcher_round，避免部分设备或清单引用时出错
-          for f in android/app/src/main/res/mipmap-*/ic_launcher.png; do
-            cp "$f" "${f%ic_launcher.png}ic_launcher_round.png"
+          # 一个合法的 1x1 透明 PNG，足够让 AAPT 资源链接通过
+          PNG_B64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            mkdir -p "android/app/src/main/res/mipmap-$d"
+            echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+            echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher_round.png"
           done
 
       - name: Build APK
