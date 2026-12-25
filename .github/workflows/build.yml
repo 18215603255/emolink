@@ -49,7 +49,12 @@ jobs:
             echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher.png"
             echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher_round.png"
           done
-
+          
+      - name: Remove duplicate jpg launcher icons
+        run: |
+          find android/app/src/main/res -name "ic_launcher*.jpg" -delete
+          find android/app/src/main/res -name "ic_launcher_round*.jpg" -delete
+          
       - name: Build APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
