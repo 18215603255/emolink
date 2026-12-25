@@ -22,6 +22,12 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
+       packagingOptions {
+        pickFirst '**/ic_launcher.png'
+        pickFirst '**/ic_launcher.jpg'
+        pickFirst '**/ic_launcher_round.png'
+        pickFirst '**/ic_launcher_round.jpg'
+    }
 }
 
 repositories {
