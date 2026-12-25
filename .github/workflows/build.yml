@@ -9,6 +9,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -37,45 +42,59 @@ jobs:
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Install npm dependencies
-        run: npm install
-
-      - name: Prepare icons and clean Gradle cache
         run: |
-          # 生成占位 PNG 图标
+          npm ci || npm install
+
+      - name: Build web assets and sync Capacitor
+        run: |
+          npm run build
+
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+
+          npx cap sync android
+
+      - name: Force unique launcher icons
+        run: |
           PNG_B64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
-          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            mkdir -p "android/app/src/main/res/mipmap-$d"
-            echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher.png"
-            echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher_round.png"
+
+          # 删除自适应图标 XML，避免与 PNG 冲突
+          find android/app/src/main/res -maxdepth 1 -type d -name "mipmap-anydpi*" -exec rm -rf {} + 2>/dev/null || true
+
+          # 遍历所有 mipmap 目录，清掉同名 jpg/png/webp/xml，只写统一 PNG
+          for dir in android/app/src/main/res/mipmap-*; do
+            [ -d "$dir" ] || continue
+            find "$dir" -maxdepth 1 -type f \( -name "ic_launcher.*" -o -name "ic_launcher_round.*" \) -delete
+            echo "$PNG_B64" | base64 -d > "$dir/ic_launcher.png"
+            echo "$PNG_B64" | base64 -d > "$dir/ic_launcher_round.png"
           done
 
-          # 删除可能造成重复资源的旧 jpg/jpeg/webp 图标
-          find android/app/src/main/res -type f \( \
-            -name "ic_launcher.jpg" -o -name "ic_launcher.jpeg" -o -name "ic_launcher.webp" -o \
-            -name "ic_launcher_round.jpg" -o -name "ic_launcher_round.jpeg" -o -name "ic_launcher_round.webp" \
-          \) -delete
+          # 兜底：如果没有任何 mipmap 目录，创建一个
+          if ! ls android/app/src/main/res/mipmap-* >/dev/null 2>&1; then
+            mkdir -p android/app/src/main/res/mipmap-mdpi
+            echo "$PNG_B64" | base64 -d > android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+            echo "$PNG_B64" | base64 -d > android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png
+          fi
 
-          # 给 gradlew 加执行权限并清理旧构建缓存
+      - name: Restore gradle wrapper jar if missing
+        run: |
+          if [ ! -f android/gradle/wrapper/gradle-wrapper.jar ]; then
+            mkdir -p android/gradle/wrapper
+            curl -fsSL -o android/gradle/wrapper/gradle-wrapper.jar \
+              https://raw.githubusercontent.com/gradle/gradle/v8.11.1/gradle/wrapper/gradle-wrapper.jar
+          fi
+
+      - name: Build Debug APK
+        run: |
           cd android
           chmod +x gradlew
-          ./gradlew clean || true
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Build APK
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-          GRADLE_OPTS: "-Dorg.gradle.daemon=false"
-        run: |
-          chmod +x android/gradlew || true
-          export PATH="$PWD/android:$PWD:$PATH"
-          npm run apk
-
-      - name: Upload APK
+      - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: emolink-debug-apk
-          path: |
-            android/app/build/outputs/apk/**/*.apk
-            app/build/outputs/apk/**/*.apk
-          if-no-files-found: warn
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           retention-days: 30
