@@ -39,17 +39,15 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
-      - name: Make gradlew executable
-        run: |
-          chmod +x gradlew || true
-          chmod +x android/gradlew || true
-
       - name: Build APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
-        run: npm run apk
+        run: |
+          chmod +x android/gradlew || true
+          export PATH="$PWD/android:$PWD:$PATH"
+          npm run apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
