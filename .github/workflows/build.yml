@@ -50,21 +50,24 @@ jobs:
             echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher_round.png"
           done
           
-      - name: Remove duplicate jpg launcher icons
+      - name: Remove duplicate jpg launcher icons and clean
         run: |
+          # 强制删除所有可能冲突的 jpg 图标
           find android/app/src/main/res -name "ic_launcher*.jpg" -delete
           find android/app/src/main/res -name "ic_launcher_round*.jpg" -delete
           
+          # 清理 Gradle 构建缓存，防止旧产物残留
+          cd android
+          ./gradlew clean || true
+
       - name: Build APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
         run: |
-          chmod +x android/gradlew || true
-          export PATH="$PWD/android:$PWD:$PATH"
-          npm run apk
-
+          cd android
+          ./gradlew assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
