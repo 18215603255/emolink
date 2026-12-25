@@ -39,25 +39,25 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
-      - name: Generate default launcher icons
+      - name: Prepare icons and clean Gradle cache
         run: |
-          # 一个合法的 1x1 透明 PNG，足够让 AAPT 资源链接通过
+          # 生成占位 PNG 图标
           PNG_B64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
-
           for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
             mkdir -p "android/app/src/main/res/mipmap-$d"
             echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher.png"
             echo "$PNG_B64" | base64 -d > "android/app/src/main/res/mipmap-$d/ic_launcher_round.png"
           done
-          
-      - name: Remove duplicate jpg launcher icons and clean
-        run: |
-          # 强制删除所有可能冲突的 jpg 图标
-          find android/app/src/main/res -name "ic_launcher*.jpg" -delete
-          find android/app/src/main/res -name "ic_launcher_round*.jpg" -delete
-          
-          # 清理 Gradle 构建缓存，防止旧产物残留
+
+          # 删除可能造成重复资源的旧 jpg/jpeg/webp 图标
+          find android/app/src/main/res -type f \( \
+            -name "ic_launcher.jpg" -o -name "ic_launcher.jpeg" -o -name "ic_launcher.webp" -o \
+            -name "ic_launcher_round.jpg" -o -name "ic_launcher_round.jpeg" -o -name "ic_launcher_round.webp" \
+          \) -delete
+
+          # 给 gradlew 加执行权限并清理旧构建缓存
           cd android
+          chmod +x gradlew
           ./gradlew clean || true
 
       - name: Build APK
@@ -66,8 +66,10 @@ jobs:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           GRADLE_OPTS: "-Dorg.gradle.daemon=false"
         run: |
-          cd android
-          ./gradlew assembleDebug
+          chmod +x android/gradlew || true
+          export PATH="$PWD/android:$PWD:$PATH"
+          npm run apk
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
