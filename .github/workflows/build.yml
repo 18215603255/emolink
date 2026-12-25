@@ -39,6 +39,23 @@ jobs:
       - name: Install npm dependencies
         run: npm install
 
+      - name: Generate default launcher icons
+        run: |
+          # 创建所有必需的 mipmap 目录
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi anydpi-v26; do
+            mkdir -p android/app/src/main/res/mipmap-$d
+          done
+          # 使用 ImageMagick 生成一个简单的纯色 PNG 作为占位图标
+          convert -size 48x48 xc:#4A90D9 android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+          convert -size 72x72 xc:#4A90D9 android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+          convert -size 96x96 xc:#4A90D9 android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          convert -size 144x144 xc:#4A90D9 android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          convert -size 192x192 xc:#4A90D9 android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          # 同时生成 ic_launcher_round，避免部分设备或清单引用时出错
+          for f in android/app/src/main/res/mipmap-*/ic_launcher.png; do
+            cp "$f" "${f%ic_launcher.png}ic_launcher_round.png"
+          done
+
       - name: Build APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
